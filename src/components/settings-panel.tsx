@@ -1,37 +1,21 @@
 
-import { Settings } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 
-export function SettingsPanel() {
+export function Settings() {
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-primary/10 hover:text-primary transition-colors">
-          <Settings className="h-5 w-5" />
-          <span className="sr-only">Settings</span>
-        </Button>
-      </SheetTrigger>
-      <SheetContent className="w-full sm:max-w-md bg-background/95 backdrop-blur-sm">
-        <SheetHeader className="pb-4 text-left">
-          <SheetTitle className="font-headline text-2xl text-primary">Configuration</SheetTitle>
-          <SheetDescription>
-            Adjust your scraping settings and authentication.
-          </SheetDescription>
-        </SheetHeader>
-        <Separator className="bg-primary/20" />
-        <div className="space-y-6 py-6">
+    <Card className="border-primary/20 bg-card/50 shadow-lg shadow-primary/5">
+      <CardHeader>
+        <CardTitle className="font-headline text-2xl text-primary">Configuration</CardTitle>
+        <CardDescription>
+          Adjust your scraping settings and authentication.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-6">
           <div className="space-y-2">
             <h3 className="font-headline text-lg font-semibold">Authentication</h3>
             <div className="space-y-4">
@@ -80,7 +64,7 @@ export function SettingsPanel() {
             </div>
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      </CardContent>
+    </Card>
   );
 }
