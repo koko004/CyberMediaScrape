@@ -1,3 +1,4 @@
+
 import { Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,6 +62,20 @@ export function SettingsPanel() {
                      <span className="text-xs font-normal text-muted-foreground">Filter out not-safe-for-work content.</span>
                 </Label>
                 <Switch id="safe-search" defaultChecked/>
+              </div>
+               <div className="flex items-center justify-between rounded-lg border border-border p-3">
+                <Label htmlFor="download-zip" className="flex flex-col gap-1 cursor-pointer">
+                    <span>Enable ZIP Download</span>
+                     <span className="text-xs font-normal text-muted-foreground">Show button to download images as a ZIP file.</span>
+                </Label>
+                <Switch id="download-zip" defaultChecked/>
+              </div>
+               <div className="flex items-center justify-between rounded-lg border border-border p-3">
+                <Label htmlFor="download-local" className="flex flex-col gap-1 cursor-pointer">
+                    <span>Enable Local Download</span>
+                     <span className="text-xs font-normal text-muted-foreground">Show button to download all images locally.</span>
+                </Label>
+                <Switch id="download-local" defaultChecked/>
               </div>
             </div>
           </div>

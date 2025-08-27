@@ -1,7 +1,8 @@
+
 "use client"
 
 import { useState, useEffect, useRef } from 'react';
-import { Search, DownloadCloud, Loader, XCircle } from 'lucide-react';
+import { Search, DownloadCloud, Loader, XCircle, FileArchive, Download } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -64,6 +65,20 @@ export function ScrapingDashboard() {
     setStatusText(`Scrape stopped by user. Found ${images.length} images.`);
   }
 
+  const handleDownloadZip = () => {
+    toast({
+      title: "Feature not implemented",
+      description: "ZIP download functionality is coming soon!",
+    });
+  };
+
+  const handleDownloadAll = () => {
+     toast({
+      title: "Feature not implemented",
+      description: "Local download functionality is coming soon!",
+    });
+  };
+
   return (
     <div className="flex flex-col gap-8">
       <Card className="border-primary/20 bg-card/50 shadow-lg shadow-primary/5">
@@ -97,9 +112,21 @@ export function ScrapingDashboard() {
       </Card>
 
       <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          {isScraping && <Loader className="h-4 w-4 animate-spin text-primary" />}
-          <p className="text-sm font-code">{statusText}</p>
+        <div className="flex items-center justify-between gap-2 text-muted-foreground">
+          <div className="flex items-center gap-2">
+            {isScraping && <Loader className="h-4 w-4 animate-spin text-primary" />}
+            <p className="text-sm font-code">{statusText}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={handleDownloadZip} disabled={images.length === 0}>
+              <FileArchive className="mr-2 h-4 w-4" />
+              Download as ZIP
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleDownloadAll} disabled={images.length === 0}>
+              <Download className="mr-2 h-4 w-4" />
+              Download All
+            </Button>
+          </div>
         </div>
         
         {images.length === 0 && !isScraping && (
