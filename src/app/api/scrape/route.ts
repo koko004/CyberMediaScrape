@@ -107,8 +107,8 @@ export async function GET(request: Request) {
           
           if (existingImage.rowCount === 0) {
             await client.query(
-              'INSERT INTO reddit_images (subreddit, image_url, post_url) VALUES ($1, $2, $3)',
-              [target, imageUrl, postUrl]
+              'INSERT INTO reddit_images (source_name, source_type, image_url, post_url) VALUES ($1, $2, $3, $4)',
+              [target, type, imageUrl, postUrl]
             );
             scrapedCount++;
             allImagePosts.push(post);
@@ -138,3 +138,4 @@ export async function GET(request: Request) {
       client.release();
     }
   }
+}
