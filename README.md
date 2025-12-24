@@ -15,12 +15,29 @@ CyberMediaScrape es una potente aplicación web creada con Next.js y Firebase St
 Aquí tienes un vistazo de cómo es la aplicación:
 
 ### Panel principal
-![Captura de pantalla del panel principal](https://placehold.co/800x450?text=Panel+Principal)
+<img src="https://github.com/user-attachments/assets/9129e0bc-4f26-41a5-8d95-b6cc0135b1c0" />
+
 *El panel principal donde introduces el objetivo y ves las imágenes extraídas.*
 
 ### Página de configuración
-![Captura de pantalla de la página de configuración](https://placehold.co/800x450?text=Página+de+Configuración)
+<img width="1366" height="829" alt="image" src="https://github.com/user-attachments/assets/1cd858b7-e62f-46e7-8337-a94d2fff1327" />
+
 *La página de configuración para gestionar las credenciales de la API y los ajustes de la aplicación.*
+
+## Instalación:
+
+Local:
+```
+git clone https://github.com/koko004/CyberMediaScrape
+cd CyberMediaScrape
+npm run dev
+```
+Docker:
+```
+git clone CyberMediaScrape
+cd CyberMediaScrape
+docker-compose up -d --build
+```
 
 ## Primeros pasos
 
