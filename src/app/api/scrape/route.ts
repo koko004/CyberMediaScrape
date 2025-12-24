@@ -51,7 +51,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Target and type parameters are required' }, { status: 400 });
   }
 
-  const maxImagesToScrape = 500; // Define a reasonable maximum to avoid excessive scraping
+  const maxImagesToScrape = 5000; // Define a reasonable maximum to avoid excessive scraping
   const imagesPerRequest = 100; // Max allowed by Reddit API
 
   let allImagePosts: RedditPost[] = [];

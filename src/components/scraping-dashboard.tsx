@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react';
-import { Search, DownloadCloud, Loader, XCircle, FileArchive, Download } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Search, Loader, XCircle, FileArchive, Download } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -21,23 +21,46 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Skeleton } from '@/components/ui/skeleton';
+
+// Define the type for an image object
+interface Image {
+  id: number;
+  source_name: string;
+  source_type: string;
+  image_url: string;
+  post_url: string;
+  created_at: string;
+}
 
 export function ScrapingDashboard() {
   const [target, setTarget] = useState('');
   const [searchType, setSearchType] = useState('subreddit');
   const [isSearching, setIsSearching] = useState(false);
-  const [images, setImages] = useState<string[]>([]);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [images, setImages] = useState<Image[]>([]);
+  const [totalImages, setTotalImages] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
   const [statusText, setStatusText] = useState('Awaiting target...');
-  const [showDialog, setShowDialog] = useState(false); // State to control dialog visibility
-  const [selectedImageSrc, setSelectedImageSrc] = useState(''); // State to store selected image src (original URL)
-  const [currentImageIndex, setCurrentImageIndex] = useState(-1); // State to store the index of the current image
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [showDialog, setShowDialog] = useState(false);
+  const [selectedImageSrc, setSelectedImageSrc] = useState('');
+  const [currentImageIndex, setCurrentImageIndex] = useState(-1);
+  const [showDownloadAllConfirmation, setShowDownloadAllConfirmation] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!showDialog) return; // Only navigate if dialog is open
+      if (!showDialog) return;
 
       if (event.key === 'ArrowLeft') {
         handlePreviousImage();
@@ -50,13 +73,13 @@ export function ScrapingDashboard() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showDialog, currentImageIndex, images.length]); // Dependencies
+  }, [showDialog, currentImageIndex, images.length]);
 
   const handlePreviousImage = () => {
     if (currentImageIndex > 0) {
       const newIndex = currentImageIndex - 1;
       setCurrentImageIndex(newIndex);
-      setSelectedImageSrc(extractOriginalImageUrl(images[newIndex]));
+      setSelectedImageSrc(images[newIndex].image_url);
     }
   };
 
@@ -64,8 +87,21 @@ export function ScrapingDashboard() {
     if (currentImageIndex < images.length - 1) {
       const newIndex = currentImageIndex + 1;
       setCurrentImageIndex(newIndex);
-      setSelectedImageSrc(extractOriginalImageUrl(images[newIndex]));
+      setSelectedImageSrc(images[newIndex].image_url);
     }
+  };
+  
+  const fetchImages = async (page: number) => {
+    if (!target) return;
+    
+    const url = `/api/search?target=${encodeURIComponent(target)}&type=${searchType}&page=${page}`;
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.details || 'Failed to fetch images.');
+    }
+    return response.json();
   };
 
   const handleSearch = async () => {
@@ -81,17 +117,12 @@ export function ScrapingDashboard() {
 
     setIsSearching(true);
     setImages([]);
-    
+    setCurrentPage(1);
+    setTotalImages(0);
     setStatusText(`Searching for "${target}"... This may take a moment for new sources.`);
 
     try {
-      const response = await fetch(`/api/search?target=${target}&type=${searchType}`);
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.details || 'Failed to fetch images.');
-      }
-
-      const data = await response.json();
+      const data = await fetchImages(1);
       
       if (data.images.length === 0) {
         setStatusText(`No images found for "${target}".`);
@@ -100,11 +131,13 @@ export function ScrapingDashboard() {
           description: `No images were found for "${target}".`,
         });
       } else {
-        setImages(data.images.map((image: any) => image.image_url));
-        setStatusText(`Search complete. Found ${data.images.length} images for "${target}".`);
+        setImages(data.images);
+        setTotalImages(data.total);
+        setCurrentPage(data.currentPage);
+        setStatusText(`Search complete. Found ${data.total} images for "${target}". Displaying ${data.images.length}.`);
         toast({
           title: "Search Successful",
-          description: `Found ${data.images.length} images.`,
+          description: `Found ${data.total} images.`,
         });
       }
     } catch (error) {
@@ -120,26 +153,39 @@ export function ScrapingDashboard() {
     }
   };
 
+  const handleLoadMore = async () => {
+    if (isLoadingMore || images.length >= totalImages) return;
+
+    setIsLoadingMore(true);
+    const nextPage = currentPage + 1;
+    setStatusText('Loading more images...');
+
+    try {
+      const data = await fetchImages(nextPage);
+      setImages(prevImages => [...prevImages, ...data.images]);
+      setCurrentPage(data.currentPage);
+       setStatusText(`Search complete. Found ${data.total} images for "${target}". Displaying ${images.length + data.images.length}.`);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+      setStatusText(`Error: ${errorMessage}`);
+      toast({
+        variant: "destructive",
+        title: "Failed to load more",
+        description: errorMessage,
+      });
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
   const stopSearch = () => {
     setIsSearching(false);
+    setIsLoadingMore(false);
     setStatusText('Search process was cancelled by user.');
      toast({
       title: "Cancelled",
       description: "The search process was cancelled.",
     });
-  };
-
-  const extractOriginalImageUrl = (proxiedUrl: string): string => {
-    try {
-      const urlObj = new URL(proxiedUrl, window.location.origin);
-      const originalUrl = urlObj.searchParams.get('imageUrl');
-      if (originalUrl) {
-        return decodeURIComponent(originalUrl);
-      }
-    } catch (e) {
-      console.error("Error extracting original image URL:", e);
-    }
-    return proxiedUrl; // Fallback to proxiedUrl if extraction fails
   };
 
   const handleDownloadSingle = async (originalImageUrl: string) => {
@@ -149,20 +195,15 @@ export function ScrapingDashboard() {
     });
 
     try {
-      const filename = originalImageUrl.split('/').pop() || 'image.jpg';
+      const filename = originalImageUrl.split('/').pop()?.split('?')[0] || 'image.jpg';
       const downloadProxyUrl = `/api/download-proxy?imageUrl=${encodeURIComponent(originalImageUrl)}&filename=${encodeURIComponent(filename)}`;
 
       const link = document.createElement('a');
       link.href = downloadProxyUrl;
-      link.download = filename; // Will be overridden by Content-Disposition header in the proxy
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-
-      toast({
-        title: "Download Successful",
-        description: "The image has been downloaded.",
-      });
     } catch (error) {
       console.error(`Failed to download ${originalImageUrl}:`, error);
       toast({
@@ -175,32 +216,24 @@ export function ScrapingDashboard() {
 
   const handleDownloadZip = async () => {
     if (images.length === 0) {
-      toast({
-        variant: "destructive",
-        title: "No Images",
-        description: "There are no images to download.",
-      });
+      toast({ variant: "destructive", title: "No Images", description: "There are no images to download." });
       return;
     }
 
-    toast({
-      title: "Zipping files...",
-      description: "Please wait while we prepare your download.",
-    });
-
+    toast({ title: "Zipping files...", description: "Please wait while we prepare your download." });
+    
     const JSZip = (await import('jszip')).default;
     const zip = new JSZip();
 
     try {
-      await Promise.all(images.map(async (originalImageUrl, index) => {
-        const filename = originalImageUrl.split('/').pop() || `image_${index}`;
-        // Construct the proxy URL for fetching image content
+      await Promise.all(images.map(async (image, index) => {
+        const originalImageUrl = image.image_url;
+        const filename = originalImageUrl.split('/').pop()?.split('?')[0] || `image_${index}.jpg`;
         const fetchProxyUrl = `/api/download-proxy?imageUrl=${encodeURIComponent(originalImageUrl)}&filename=${encodeURIComponent(filename)}`;
 
         const response = await fetch(fetchProxyUrl);
-        if (!response.ok) {
-          throw new Error(`Failed to fetch image for ZIP from proxy: ${response.statusText}`);
-        }
+        if (!response.ok) throw new Error(`Failed to fetch image: ${originalImageUrl}`);
+        
         const blob = await response.blob();
         zip.file(filename, blob);
       }));
@@ -214,61 +247,38 @@ export function ScrapingDashboard() {
       document.body.removeChild(link);
       URL.revokeObjectURL(link.href);
 
-      toast({
-        title: "Download Ready",
-        description: "Your ZIP file has been downloaded.",
-      });
+      toast({ title: "Download Ready", description: "Your ZIP file has been downloaded." });
     } catch (error) {
       console.error("Failed to create ZIP:", error);
-      toast({
-        variant: "destructive",
-        title: "ZIP Creation Failed",
-        description: "Could not create the ZIP file.",
-      });
+      toast({ variant: "destructive", title: "ZIP Creation Failed", description: "Could not create the ZIP file." });
     }
   };
 
-  const handleDownloadAll = async () => {
-    if (images.length === 0) {
-      toast({
-        variant: "destructive",
-        title: "No Images",
-        description: "There are no images to download.",
-      });
-      return;
-    }
+  const proceedWithDownloadAll = async () => {
+    toast({ title: "Preparing downloads...", description: "Your downloads will begin shortly." });
 
-    toast({
-      title: "Preparing downloads...",
-      description: "Your downloads will begin shortly.",
-    });
-
-    for (const originalImageUrl of images) {
+    for (const image of images) {
       try {
-        const filename = originalImageUrl.split('/').pop() || 'image.jpg';
-        const downloadProxyUrl = `/api/download-proxy?imageUrl=${encodeURIComponent(originalImageUrl)}&filename=${encodeURIComponent(filename)}`;
-
-        const link = document.createElement('a');
-        link.href = downloadProxyUrl;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await handleDownloadSingle(image.image_url);
+        await new Promise(resolve => setTimeout(resolve, 200)); // Stagger downloads
       } catch (error) {
-        console.error(`Failed to download ${originalImageUrl}:`, error);
-        toast({
-          variant: "destructive",
-          title: "Download Failed",
-          description: `Could not download image: ${originalImageUrl}`,
-        });
+        console.error(`Failed to download ${image.image_url}:`, error);
       }
     }
-
-    toast({
-      title: "All downloads initiated",
-      description: "Check your browser's download manager.",
-    });
+    toast({ title: "All downloads initiated", description: "Check your browser's download manager." });
+  };
+  
+  const handleDownloadAll = () => {
+    if (images.length === 0) {
+      toast({ variant: "destructive", title: "No Images", description: "There are no images to download." });
+      return;
+    }
+    
+    if (images.length > 50) {
+      setShowDownloadAllConfirmation(true);
+    } else {
+      proceedWithDownloadAll();
+    }
   };
 
   return (
@@ -297,15 +307,15 @@ export function ScrapingDashboard() {
                 disabled={isSearching}
               />
             </div>
-            {!isSearching ? (
-              <Button size="lg" className="h-12 text-lg font-headline shadow-lg shadow-primary/20 hover:shadow-accent/30 transition-shadow" onClick={handleSearch}>
-                <Search className="mr-2 h-5 w-5" />
-                Search
-              </Button>
-            ) : (
+            {isSearching || isLoadingMore ? (
               <Button size="lg" variant="destructive" className="h-12 text-lg font-headline" onClick={stopSearch}>
                 <XCircle className="mr-2 h-5 w-5" />
                 Stop
+              </Button>
+            ) : (
+              <Button size="lg" className="h-12 text-lg font-headline shadow-lg shadow-primary/20 hover:shadow-accent/30 transition-shadow" onClick={handleSearch}>
+                <Search className="mr-2 h-5 w-5" />
+                Search
               </Button>
             )}
           </div>
@@ -315,7 +325,7 @@ export function ScrapingDashboard() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 text-muted-foreground">
           <div className="flex items-center gap-2">
-            {isSearching && <Loader className="h-4 w-4 animate-spin text-primary" />}
+            {(isSearching || isLoadingMore) && <Loader className="h-4 w-4 animate-spin text-primary" />}
             <p className="text-sm font-code">{statusText}</p>
           </div>
           <div className="flex items-center gap-2">
@@ -347,30 +357,42 @@ export function ScrapingDashboard() {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
-          {images.map((src, index) => (
+          {images.map((image, index) => (
             <Card 
-              key={index} 
-              className="overflow-hidden group relative border-transparent hover:border-primary hover:shadow-lg hover:shadow-primary/20 transition-all duration-300 transform hover:-translate-y-1 data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95"
-              data-state="open"
+              key={image.id}
+              className="overflow-hidden group relative border-transparent hover:border-primary hover:shadow-lg hover:shadow-primary/20 transition-all duration-300 transform hover:-translate-y-1"
               onClick={() => {
-                setSelectedImageSrc(extractOriginalImageUrl(src));
-                setCurrentImageIndex(index); // Set the index here
+                setSelectedImageSrc(image.image_url);
+                setCurrentImageIndex(index);
                 setShowDialog(true);
               }}
             >
-              {src && src.trim() !== '' && (
-                <Image
-                  src={`/api/image-proxy?imageUrl=${encodeURIComponent(src)}`}
-                  alt={`Scraped image ${index + 1}`}
-                  width={400}
-                  height={300}
-                  data-ai-hint="cyberpunk city"
-                  className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-              )}
+              <Image
+                src={`/api/image-proxy?imageUrl=${encodeURIComponent(image.image_url)}`}
+                alt={`Scraped image ${index + 1}`}
+                width={400}
+                height={300}
+                className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                unoptimized
+              />
             </Card>
           ))}
         </div>
+        
+        {images.length > 0 && images.length < totalImages && (
+          <div className="flex justify-center mt-8">
+            <Button onClick={handleLoadMore} disabled={isLoadingMore}>
+              {isLoadingMore ? (
+                <>
+                  <Loader className="mr-2 h-4 w-4 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                'Load More'
+              )}
+            </Button>
+          </div>
+        )}
       </div>
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
@@ -386,7 +408,7 @@ export function ScrapingDashboard() {
               <img
                 src={`/api/image-proxy?imageUrl=${encodeURIComponent(selectedImageSrc)}`}
                 alt="Selected image"
-                style={{ objectFit: 'contain', maxWidth: '100%', maxHeight: '100%', display: 'block', margin: 'auto' }}
+                className="object-contain max-w-full max-h-full block mx-auto"
               />
             )}
           </div>
@@ -399,6 +421,27 @@ export function ScrapingDashboard() {
           </div>
         </DialogContent>
       </Dialog>
+      
+      <AlertDialog open={showDownloadAllConfirmation} onOpenChange={setShowDownloadAllConfirmation}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You are about to download {images.length} images. This might take a while and consume a significant amount of bandwidth. Are you sure you want to proceed?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              setShowDownloadAllConfirmation(false);
+              proceedWithDownloadAll();
+            }}>
+              Yes, download all
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }
